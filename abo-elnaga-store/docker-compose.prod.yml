@@ -1,0 +1,160 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: abo-elnaga-db-prod
+    environment:
+      POSTGRES_DB: abo_elnaga
+      POSTGRES_USER: abo_elnaga
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/migrations:/docker-entrypoint-initdb.d
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abo_elnaga -d abo_elnaga"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - abo-elnaga-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: abo-elnaga-redis-prod
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD} --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1'
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - abo-elnaga-network
+
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY}-backend:${IMAGE_TAG:-latest}
+    container_name: abo-elnaga-backend-prod
+    environment:
+      - APP_ENV=production
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=abo_elnaga
+      - DB_USER=abo_elnaga
+      - DB_PASSWORD=${DB_PASSWORD}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRY_HOURS=24
+      - REFRESH_TOKEN_EXPIRY_DAYS=30
+      - CORS_ORIGIN_MERCHANT=${MERCHANT_URL}
+      - CORS_ORIGIN_ADMIN=${ADMIN_URL}
+      - PORT=8080
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1'
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - abo-elnaga-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  merchant-frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY}-merchant:${IMAGE_TAG:-latest}
+    container_name: abo-elnaga-merchant-prod
+    environment:
+      - NEXT_PUBLIC_API_URL=${API_URL}
+      - NEXT_PUBLIC_APP_URL=${MERCHANT_URL}
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+    depends_on:
+      - backend
+    networks:
+      - abo-elnaga-network
+
+  admin-frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY}-admin:${IMAGE_TAG:-latest}
+    container_name: abo-elnaga-admin-prod
+    environment:
+      - NEXT_PUBLIC_API_URL=${API_URL}
+      - NEXT_PUBLIC_APP_URL=${ADMIN_URL}
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+    depends_on:
+      - backend
+    networks:
+      - abo-elnaga-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: abo-elnaga-nginx-prod
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+      restart_policy:
+        condition: on-failure
+    depends_on:
+      - merchant-frontend
+      - admin-frontend
+      - backend
+    networks:
+      - abo-elnaga-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  abo-elnaga-network:
+    driver: bridge

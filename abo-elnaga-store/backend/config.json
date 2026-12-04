@@ -1,0 +1,85 @@
+{
+  "app": {
+    "name": "abo-elnaga-backend",
+    "version": "1.0.0",
+    "environment": "production"
+  },
+  "server": {
+    "port": 8080,
+    "threads": 0,
+    "max_connections": 10000,
+    "keepalive_timeout": 60,
+    "pipelining_depth": 10,
+    "ssl_port": 0,
+    "ssl_cert_path": "",
+    "ssl_key_path": ""
+  },
+  "database": {
+    "host": "postgres",
+    "port": 5432,
+    "dbname": "abo_elnaga",
+    "user": "abo_elnaga",
+    "password": "",
+    "connection_pool_size": 20,
+    "connection_timeout": 30,
+    "idle_timeout": 600,
+    "max_lifetime": 3600
+  },
+  "redis": {
+    "host": "redis",
+    "port": 6379,
+    "password": "",
+    "db": 0,
+    "connection_pool_size": 10,
+    "timeout_ms": 5000
+  },
+  "jwt": {
+    "secret": "",
+    "access_token_expiry_hours": 24,
+    "refresh_token_expiry_days": 30,
+    "issuer": "abo-elnaga",
+    "audience": "abo-elnaga-api"
+  },
+  "cors": {
+    "allowed_origins": [
+      "http://localhost:3000",
+      "http://localhost:3001"
+    ],
+    "allowed_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    "allowed_headers": ["Content-Type", "Authorization", "X-Request-ID"],
+    "exposed_headers": ["X-Request-ID"],
+    "max_age": 86400,
+    "credentials": true
+  },
+  "rate_limit": {
+    "enabled": true,
+    "requests_per_minute": 60,
+    "burst": 10
+  },
+  "logging": {
+    "level": "info",
+    "format": "json",
+    "output": "stdout",
+    "file_path": "",
+    "max_file_size_mb": 100,
+    "max_files": 10
+  },
+  "plugins": [
+    {"name": "DatabasePlugin", "enabled": true},
+    {"name": "RedisPlugin", "enabled": true},
+    {"name": "JWTPlugin", "enabled": true}
+  ],
+  "controllers": [
+    {"path": "/api/v1/auth", "controller": "AuthController"},
+    {"path": "/api/v1/merchant", "controller": "MerchantController"},
+    {"path": "/api/v1/admin", "controller": "AdminController"},
+    {"path": "/api/v1/products", "controller": "ProductController"},
+    {"path": "/api/v1/orders", "controller": "OrderController"},
+    {"path": "/api/v1/driver", "controller": "DriverController"},
+    {"path": "/api/v1/reports", "controller": "ReportController"}
+  ],
+  "filters": [
+    {"name": "AuthFilter", "paths": ["/api/v1/*"], "excluded_paths": ["/api/v1/auth/*"]},
+    {"name": "RBACFilter", "paths": ["/api/v1/admin/*", "/api/v1/driver/*"]}
+  ]
+}
