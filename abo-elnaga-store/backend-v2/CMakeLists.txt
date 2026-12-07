@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(abo_elnaga_api CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Drogon CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
+add_executable(api src/main.cc)
+target_link_libraries(api PRIVATE Drogon::Drogon OpenSSL::Crypto)

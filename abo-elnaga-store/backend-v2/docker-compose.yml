@@ -1,0 +1,28 @@
+name: abo-elnaga-v2
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: abo_elnaga
+      POSTGRES_USER: abo_elnaga
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U abo_elnaga -d abo_elnaga"]
+      interval: 5s
+      retries: 20
+  api:
+    build: .
+    environment:
+      DB_HOST: db
+      PGPASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:
